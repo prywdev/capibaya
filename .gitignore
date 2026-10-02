@@ -1,36 +1,6 @@
-# Capi Tamagochi — .gitignore (Godot 4 + web genérico; motor aún por decidir)
-
-# Godot 4
+# Godot 4+ specific ignores
 .godot/
 /android/
-builds/
-*.translation
-export_credentials.cfg
-.import/
-mono_crash.*.json
 
-# Web / Node
-node_modules/
-dist/
-.astro/
-*.tsbuildinfo
-npm-debug.log*
-pnpm-debug.log*
-
-# Entorno
-.env
-.env.*
-!.env.example
-
-# Logs y temporales
-*.log
-*.tmp
-
-# Sistema operativo
-desktop.ini
-Thumbs.db
-.DS_Store
-
-# Editores
-.vscode/
-.idea/
+# Export web
+build/
