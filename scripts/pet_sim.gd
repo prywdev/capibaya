@@ -7,9 +7,17 @@ const MAX_LEVEL := 30
 const MAX_OFFLINE_SECONDS := 7.0 * 24.0 * 3600.0
 const STEP_SECONDS := 60.0
 
-## Puntos que pierde cada barra por hora en nivel 1.
+## Puntos que pierde cada barra por hora en nivel 1 (antes de DECAY_SCALE).
 const BASE_DECAY := {"hambre": 8.0, "felicidad": 6.0, "energia": 5.0, "higiene": 4.0}
-const SLEEP_ENERGY_PER_HOUR := 25.0
+## Multiplicador global de lo rapido que bajan las barras (3 = el triple).
+const DECAY_SCALE := 3.0
+## Energia que recupera por hora durmiendo: 300 = de 0 a 100 en 20 minutos.
+const SLEEP_ENERGY_PER_HOUR := 300.0
+## La hierba llena menos cada vez que se come seguida (x0.7 por bocado, minimo 15 %);
+## el cansancio de hierba se recupera 2 bocados por hora o comiendo otra cosa.
+const HIERBA_FALLOFF := 0.7
+const HIERBA_MIN := 0.15
+const HIERBA_RECOVER_PER_HOUR := 2.0
 const PASSIVE_XP_PER_HOUR := 6.0
 
 enum Mood { MUY_INCOMODO, INCOMODO, NORMAL, FELIZ, MUY_FELIZ }
@@ -24,13 +32,19 @@ static func new_pet(pet_name: String, color_index: int) -> Dictionary:
 		"stats": {"hambre": 80.0, "felicidad": 80.0, "energia": 80.0, "higiene": 80.0},
 		"sleeping": false,
 		"neglect": 0.0,
+		"hierba": 0.0,
 		"color_index": color_index,
 	}
 
 
 ## Multiplicador de exigencia: a mayor nivel, las barras bajan mas rapido.
 static func difficulty(level: int) -> float:
-	return 1.0 + (level - 1) * 0.06
+	return (1.0 + (level - 1) * 0.06) * DECAY_SCALE
+
+
+## Cuanto llena la hierba segun cuantas veces se comio seguida.
+static func hierba_mult(pet: Dictionary) -> float:
+	return maxf(HIERBA_MIN, pow(HIERBA_FALLOFF, pet.get("hierba", 0.0)))
 
 
 ## Las acciones rinden un poco menos a mayor nivel.
@@ -82,6 +96,7 @@ static func _step(pet: Dictionary, dt: float, events: Dictionary, mods: Dictiona
 		if sleeping:
 			rate *= 0.5
 		stats[s] = clampf(stats[s] - rate * hours, 0.0, 100.0)
+	pet.hierba = maxf(pet.get("hierba", 0.0) - HIERBA_RECOVER_PER_HOUR * hours, 0.0)
 	if sleeping:
 		stats.energia = minf(stats.energia + (SLEEP_ENERGY_PER_HOUR + BASE_DECAY.energia * mult * 0.5) * hours, 100.0)
 		if stats.energia >= 100.0:

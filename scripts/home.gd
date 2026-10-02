@@ -21,6 +21,8 @@ var right_col: VBoxContainer
 var name_bar: PanelContainer
 var mood_icon: TextureRect
 var name_label: Label
+var plat_icon: TextureRect
+var plat_label: Label
 var platinum_button: Button
 var buttons := {}
 var modal: Modal
@@ -149,6 +151,10 @@ func _build_ui() -> void:
 	h.add_child(mood_icon)
 	name_label = UIKit.label(GameState.pet.name)
 	h.add_child(name_label)
+	plat_icon = UIKit.icon("ui:trophy")
+	h.add_child(plat_icon)
+	plat_label = UIKit.label("")
+	h.add_child(plat_label)
 	var pencil := UIKit.icon("ui:pencil")
 	pencil.modulate.a = 0.6
 	h.add_child(pencil)
@@ -260,7 +266,10 @@ func _refresh() -> void:
 	var m := GameState.mood()
 	mood_icon.texture = UIKit.tex("ui:mood_" + PetSim.MOOD_KEYS[m])
 	var plat := GameState.platinum_count
-	name_label.text = GameState.pet.name + ("  ★%d" % plat if plat > 0 else "")
+	name_label.text = GameState.pet.name
+	plat_icon.visible = plat > 0
+	plat_label.visible = plat > 0
+	plat_label.text = str(plat)
 	platinum_button.visible = GameState.can_platinum()
 	var sleeping: bool = GameState.pet.sleeping
 	for id in ["comer", "jugar", "bailar", "limpiar", "juegos"]:
@@ -293,6 +302,7 @@ func _wander() -> void:
 	match Catalog.ROOMS[GameState.room].behavior:
 		"pastar":
 			if happy and randf() < 0.35:
+				pet.set_food("item:hierba")
 				_ambient("comer", 1, "fx:heart")
 				return
 		"jugar":
@@ -544,7 +554,10 @@ func _open_food() -> void:
 		var count: int = GameState.food.get(id, 0)
 		if not free and count <= 0:
 			continue
-		var c := Modal.card(data.icon, data.name, "∞" if free else "x%d" % count)
+		var sub := "x%d" % count
+		if id == "hierba":
+			sub = "Gratis %d%%" % int(round(PetSim.hierba_mult(GameState.pet) * 100))
+		var c := Modal.card(data.icon, data.name, sub)
 		c.pressed.connect(func():
 			_close_modal()
 			_request(_do_feed.bind(id)))
@@ -556,7 +569,7 @@ func _open_food() -> void:
 func _do_feed(id: String) -> void:
 	if not _show_result(GameState.feed(id)):
 		return
-	pet.facing_left = false
+	pet.set_food(Catalog.FOODS[id].icon)
 	_perform("comer", 1, "eat", "")
 
 

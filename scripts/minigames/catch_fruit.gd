@@ -22,7 +22,7 @@ func setup() -> void:
 	GROUND_Y = H - 24
 	_target_x = W / 2.0
 	pet = make_pet(Vector2(W / 2.0, GROUND_Y), 1.0)
-	var hint := UIKit.label("Arrastra o usa ← →", UIKit.FONT, UIKit.INK)
+	var hint := UIKit.label("Arrastra o usa las flechas", UIKit.FONT, UIKit.INK)
 	hint.position = Vector2(W / 2.0 - 60, 44)
 	ui.add_child(hint)
 	get_tree().create_timer(4.0).timeout.connect(hint.queue_free)

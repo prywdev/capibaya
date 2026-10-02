@@ -215,12 +215,22 @@ func feed(food_id: String) -> String:
 		return "sin_comida"
 	if pet.stats.hambre >= 95.0:
 		return "lleno"
+	var fx: Dictionary = data.fx.duplicate()
+	if food_id == "hierba":
+		# Mientras mas hierba seguida, menos llena.
+		var k := PetSim.hierba_mult(pet)
+		for s in fx:
+			if fx[s] > 0.0:
+				fx[s] *= k
+		pet.hierba = pet.get("hierba", 0.0) + 1.0
+	else:
+		pet.hierba = maxf(pet.get("hierba", 0.0) - 2.0, 0.0)
 	if not data.get("free", false):
 		food[food_id] -= 1
 		if food[food_id] <= 0:
 			food.erase(food_id)
 		inventory_changed.emit()
-	apply_stats(data.fx)
+	apply_stats(fx)
 	add_xp(3 if pet.stats.hambre < 90.0 else 1)
 	return "ok"
 
@@ -406,6 +416,7 @@ func from_dict(d: Dictionary) -> void:
 		pet.color_index = int(pet.color_index)
 		pet.xp = float(pet.xp)
 		pet.neglect = float(pet.get("neglect", 0.0))
+		pet.hierba = float(pet.get("hierba", 0.0))
 		pet.sleeping = bool(pet.get("sleeping", false))
 		for s in PetSim.STATS:
 			pet.stats[s] = float(pet.stats.get(s, 50.0))

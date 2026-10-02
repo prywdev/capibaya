@@ -6,6 +6,9 @@ extends Node2D
 signal action_finished
 
 const FEET_OFFSET := Vector2(0, -25)
+## Donde va el alimento durante "comer" (frente a la boca) y cuanto queda en cada frame.
+const FOOD_POS := Vector2(26.5, -7)
+const FOOD_BITES := [0.75, 0.75, 0.65, 0.65, 0.5, 0.3]
 const SHADER := preload("res://shaders/pet_color.gdshader")
 
 var base: AnimatedSprite2D
@@ -16,6 +19,7 @@ var facing_left := false:
 		_apply_flip()
 
 var _layer_root: Node2D
+var _food: Sprite2D
 
 
 func _init() -> void:
@@ -28,6 +32,9 @@ func _init() -> void:
 	add_child(base)
 	_layer_root = Node2D.new()
 	add_child(_layer_root)
+	_food = Sprite2D.new()
+	_food.visible = false
+	add_child(_food)
 	base.frame_changed.connect(_sync_layers)
 	base.animation_changed.connect(_sync_layers)
 	base.play("idle")
@@ -60,6 +67,12 @@ func set_outfit(ids: Array) -> void:
 	_sync_layers()
 
 
+## Alimento que se ve en la boca durante la animacion "comer" ("" = ninguno).
+func set_food(icon_ref: String) -> void:
+	_food.texture = UIKit.tex(icon_ref) if icon_ref != "" else null
+	_sync_layers()
+
+
 func play(anim: String) -> void:
 	if base.animation != anim or not base.is_playing():
 		base.play(anim)
@@ -85,9 +98,15 @@ func _sync_layers() -> void:
 		if s.animation != base.animation:
 			s.animation = base.animation
 		s.frame = base.frame
+	_food.visible = base.animation == "comer" and _food.texture != null
+	if _food.visible:
+		var k: float = FOOD_BITES[mini(base.frame, FOOD_BITES.size() - 1)]
+		_food.scale = Vector2(k, k)
+		_food.position = Vector2(-FOOD_POS.x if facing_left else FOOD_POS.x, FOOD_POS.y + (1.0 - k) * 6.0)
 
 
 func _apply_flip() -> void:
 	base.flip_h = facing_left
+	_sync_layers()
 	for s in layers.values():
 		s.flip_h = facing_left

@@ -899,7 +899,44 @@ def app_icon(size):
     return im.resize((size, size), Image.NEAREST)
 
 
+
+# ------------------------------------------------------- hoja del capibara
+
+EAT_FRAMES = range(10, 16)  # animacion "comer" (ver capibara_sheet.json)
+APPLE_COLORS = {(0xD6, 0x3C, 0x3C), (0x9E, 0x2A, 0x2A), (0x5B, 0xB0, 0x4A), (0x6B, 0x3F, 0x22),
+                (0xFF, 0xF3, 0xD6)}
+
+
+def clean_pet_sheet():
+    """Copia la hoja original quitando la manzana de los frames de "comer".
+
+    El juego dibuja encima el alimento real que se le da (Pet.set_food), asi que
+    la manzana pintada en el sprite haria que siempre se viera una manzana.
+    """
+    sheet = Image.open(ROOT / "references" / "capibara_sheet.png").convert("RGBA")
+    px_ = sheet.load()
+    ink = K[:3]
+    for f in EAT_FRAMES:
+        ox = f * 64
+        region = [(x, y) for y in range(42, 60) for x in range(ox + 52, ox + 64)]
+        # 1) pixeles de la manzana
+        for x, y in region:
+            if px_[x, y][3] and px_[x, y][:3] in APPLE_COLORS:
+                px_[x, y] = (0, 0, 0, 0)
+        # 2) contorno que quedo suelto (no toca el cuerpo del capibara)
+        body = lambda c: c[3] and c[:3] != ink
+        for x, y in region:
+            if px_[x, y][3] and px_[x, y][:3] == ink:
+                near_body = any(body(px_[x + dx, y + dy]) for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                                if 0 <= x + dx < sheet.width and 0 <= y + dy < 64)
+                if not near_body:
+                    px_[x, y] = (0, 0, 0, 0)
+    out = ROOT / "assets" / "sprites" / "capibara_sheet.png"
+    sheet.save(out)
+
+
 def main():
+    clean_pet_sheet()
     icons = {
         "heart": icon_heart(),
         "bolt": icon_bolt(),

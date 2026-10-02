@@ -78,7 +78,7 @@ func setup() -> void:
 	hb.add_child(coins_label)
 	ui.add_child(hb)
 
-	var hint := UIKit.label("Toca o ↑ para saltar · ↓ para agacharte", UIKit.FONT, UIKit.INK)
+	var hint := UIKit.label("Toca para saltar · botón de abajo para agacharte", UIKit.FONT, UIKit.INK)
 	hint.add_theme_stylebox_override("normal", UIKit.stylebox(UIKit.PAPER, UIKit.INK, 1, 1, 2))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = minf(W - 12, 360)

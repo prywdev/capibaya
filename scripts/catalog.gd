@@ -5,7 +5,7 @@ extends RefCounted
 
 const FOODS := {
 	"hierba": {"name": "Hierba", "price": 0, "icon": "item:hierba", "free": true,
-		"fx": {"hambre": 8.0}},
+		"fx": {"hambre": 14.0}},
 	"manzana": {"name": "Manzana", "price": 5, "icon": "item:manzana",
 		"fx": {"hambre": 20.0, "felicidad": 3.0}},
 	"zanahoria": {"name": "Zanahoria", "price": 6, "icon": "item:zanahoria",

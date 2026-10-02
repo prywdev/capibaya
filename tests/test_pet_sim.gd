@@ -13,6 +13,7 @@ func _init() -> void:
 	test_xp_and_level_cap()
 	test_mood_and_needs()
 	test_offline_cap()
+	test_hierba_falloff()
 	print("pet_sim: %s" % ("OK" if failures == 0 else "%d fallos" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -29,7 +30,8 @@ func test_decay_scales_with_level() -> void:
 	b.level = 30
 	PetSim.simulate(a, 3600.0)
 	PetSim.simulate(b, 3600.0)
-	check(is_equal_approx(a.stats.hambre, 72.0), "nivel 1 pierde 8 de hambre por hora (%s)" % a.stats.hambre)
+	var expected := 80.0 - PetSim.BASE_DECAY.hambre * PetSim.DECAY_SCALE
+	check(is_equal_approx(a.stats.hambre, expected), "nivel 1 pierde %s de hambre por hora (%s)" % [80.0 - expected, a.stats.hambre])
 	check(b.stats.hambre < a.stats.hambre, "nivel 30 baja mas rapido")
 
 
@@ -37,7 +39,7 @@ func test_sleep_restores_energy_and_wakes() -> void:
 	var p := PetSim.new_pet("S", 0)
 	p.stats.energia = 20.0
 	p.sleeping = true
-	var ev := PetSim.simulate(p, 4 * 3600.0)
+	var ev := PetSim.simulate(p, 20 * 60.0)
 	check(p.stats.energia > 95.0, "dormir llena la energia (%s)" % p.stats.energia)
 	check(not p.sleeping and ev.woke, "se despierta solo al llenar energia")
 
@@ -76,6 +78,15 @@ func test_mood_and_needs() -> void:
 	stats.energia = 20.0
 	needs = PetSim.needs(stats, 1)
 	check(needs[0] == "hambre" and needs[1] == "energia", "ordena por urgencia")
+
+
+func test_hierba_falloff() -> void:
+	var p := PetSim.new_pet("H", 0)
+	var first := PetSim.hierba_mult(p)
+	p.hierba = 3.0
+	check(PetSim.hierba_mult(p) < first, "la hierba seguida llena menos")
+	PetSim.simulate(p, 2 * 3600.0)
+	check(p.hierba < 3.0, "el cansancio de hierba se recupera con el tiempo")
 
 
 func test_offline_cap() -> void:
