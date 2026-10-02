@@ -1,12 +1,12 @@
 extends MinigameBase
 ## Memoria: encuentra los pares de items.
 
-const COLS := 4
-const ROWS := 3
 const CARD := Vector2(56, 56)
 const GAP := 8
 
 var cards: Array[Button] = []
+var COLS := 4
+var ROWS := 3
 var values: Array[String] = []
 var revealed: Array[bool] = []
 var _first := -1
@@ -23,13 +23,17 @@ func _configure() -> void:
 
 
 func setup() -> void:
+	if UiSetup.is_portrait():
+		COLS = 3
+		ROWS = 4
 	var tags := AsepriteSheet.item_tags()
 	tags.shuffle()
 	for t in tags.slice(0, COLS * ROWS / 2):
 		values.append(t)
 		values.append(t)
 	values.shuffle()
-	var origin := Vector2((480 - COLS * (CARD.x + GAP) + GAP) / 2.0, 44)
+	var grid_h := ROWS * (CARD.y + GAP) - GAP
+	var origin := Vector2((W - COLS * (CARD.x + GAP) + GAP) / 2.0, maxf(40, (H - grid_h) / 2.0 + 10))
 	for i in values.size():
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
@@ -55,7 +59,7 @@ func start_game() -> void:
 
 
 func score_text() -> String:
-	return "Pares %d/%d  Puntos: %d" % [_pairs, values.size() / 2, score]
+	return "%d/%d  Pts %d" % [_pairs, values.size() / 2, score]
 
 
 func coins_for(s: int) -> int:

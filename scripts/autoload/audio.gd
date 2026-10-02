@@ -4,11 +4,10 @@ extends Node
 const SOUNDS := [
 	"click", "happy", "complain", "eat", "coin", "buy", "error", "levelup", "box_shake",
 	"box_open", "escape", "platinum", "clean", "bounce", "flip", "miss", "sleep", "wake",
-	"dance", "play", "count", "go", "note_0", "note_1", "note_2", "note_3",
+	"dance", "play", "count", "go", "note_0", "note_1", "note_2", "note_3", "purr", "snap", "swipe", "jump",
 ]
 const POOL_SIZE := 8
 
-var muted := false
 var _streams := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -25,7 +24,7 @@ func _ready() -> void:
 
 
 func play(sound: String, pitch_jitter := 0.0, volume_db := 0.0) -> void:
-	if muted or not _streams.has(sound):
+	if GameState.muted or not _streams.has(sound):
 		return
 	var p := _players[_next]
 	_next = (_next + 1) % POOL_SIZE

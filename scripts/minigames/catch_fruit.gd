@@ -1,7 +1,6 @@
 extends MinigameBase
 ## Atrapa la fruta que cae; evita las piedras.
 
-const GROUND_Y := 246.0
 const FRUITS := ["manzana", "sandia", "zanahoria", "yuzu", "hierba"]
 
 var pet: Pet
@@ -9,6 +8,7 @@ var items: Array[Dictionary] = []  # {sprite, speed, points}
 var _spawn_timer := 0.5
 var _stun := 0.0
 var _target_x := 240.0
+var GROUND_Y := 246.0
 
 
 func _configure() -> void:
@@ -19,9 +19,11 @@ func _configure() -> void:
 
 
 func setup() -> void:
-	pet = make_pet(Vector2(240, GROUND_Y), 1.0)
-	var hint := UIKit.label("Mueve el mouse o usa ← →", 16, UIKit.INK)
-	hint.position = Vector2(150, 40)
+	GROUND_Y = H - 24
+	_target_x = W / 2.0
+	pet = make_pet(Vector2(W / 2.0, GROUND_Y), 1.0)
+	var hint := UIKit.label("Arrastra o usa ← →", UIKit.FONT, UIKit.INK)
+	hint.position = Vector2(W / 2.0 - 60, 44)
 	ui.add_child(hint)
 	get_tree().create_timer(4.0).timeout.connect(hint.queue_free)
 
@@ -45,7 +47,7 @@ func tick(delta: float) -> void:
 	var dir := Input.get_axis("ui_left", "ui_right")
 	if dir != 0.0:
 		_target_x = pet.position.x + dir * 300.0 * delta
-	_target_x = clampf(_target_x, 30.0, 450.0)
+	_target_x = clampf(_target_x, 30.0, W - 30.0)
 	var dx := _target_x - pet.position.x
 	if _stun > 0.0:
 		pet.play("triste")
@@ -65,7 +67,7 @@ func tick(delta: float) -> void:
 		s.rotation += delta * 2.0
 		if s.position.y > GROUND_Y - 34 and s.position.y < GROUND_Y - 4 and absf(s.position.x - mouth_x) < 24 and _stun <= 0.0:
 			_catch(it)
-		elif s.position.y > 280:
+		elif s.position.y > H + 10:
 			s.queue_free()
 			items.erase(it)
 
@@ -83,7 +85,7 @@ func _spawn() -> void:
 	else:
 		s.texture = UIKit.tex("item:" + FRUITS.pick_random())
 	s.scale = Vector2(2, 2)
-	s.position = Vector2(randf_range(30, 450), 20)
+	s.position = Vector2(randf_range(30, W - 30), 40)
 	add_child(s)
 	items.append({"sprite": s, "speed": randf_range(70, 100) + _progress() * 90.0, "points": points})
 

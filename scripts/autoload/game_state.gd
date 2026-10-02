@@ -9,6 +9,8 @@ signal inventory_changed
 signal equipped_changed
 signal sleep_changed(sleeping: bool)
 signal ran_away
+signal room_changed
+signal pet_renamed
 
 const SAVE_VERSION := 1
 
@@ -23,6 +25,9 @@ var platinum_count := 0
 var next_color_index := 0
 var ran_away_name := ""
 var best_scores := {}
+var rooms: Array = ["cuarto"]
+var room := "cuarto"
+var muted := false
 var last_update_unix := 0.0
 
 var _tick_accum := 0.0
@@ -44,6 +49,8 @@ func reset_all() -> void:
 	next_color_index = 0
 	ran_away_name = ""
 	best_scores = {}
+	rooms = ["cuarto"]
+	room = "cuarto"
 	last_update_unix = now()
 
 
@@ -66,7 +73,7 @@ func advance(seconds: float) -> void:
 		return
 	var was_sleeping: bool = pet.sleeping
 	var level_before: int = pet.level
-	var events := PetSim.simulate(pet, seconds)
+	var events := PetSim.simulate(pet, seconds, room_mods())
 	last_update_unix = now()
 	if events.ran_away:
 		_run_away()
@@ -99,7 +106,9 @@ func _run_away() -> void:
 	var keep_platinum := platinum_count
 	var keep_color := next_color_index
 	var keep_best := best_scores
+	var keep_muted := muted
 	reset_all()
+	muted = keep_muted
 	platinum_count = keep_platinum
 	next_color_index = keep_color
 	best_scores = keep_best
@@ -111,6 +120,39 @@ func _run_away() -> void:
 func acknowledge_run_away() -> void:
 	ran_away_name = ""
 	SaveManager.save_game()
+
+
+func room_mods() -> Dictionary:
+	return Catalog.ROOMS.get(room, Catalog.ROOMS.cuarto).mods
+
+
+func set_room(id: String) -> void:
+	if not rooms.has(id) or room == id:
+		return
+	room = id
+	room_changed.emit()
+	SaveManager.save_game()
+
+
+## Devuelve "ok", "sin_monedas" o "vacio".
+func rename(new_name: String) -> String:
+	new_name = new_name.strip_edges()
+	if new_name.is_empty() or new_name == pet.name:
+		return "vacio"
+	if coins < Catalog.RENAME_PRICE:
+		return "sin_monedas"
+	add_coins(-Catalog.RENAME_PRICE)
+	pet.name = new_name
+	pet_renamed.emit()
+	SaveManager.save_game()
+	return "ok"
+
+
+## Caricias: suben la felicidad poco a poco (con tope por sesion en home.gd).
+func caress(amount: float) -> void:
+	if not has_pet or pet.sleeping:
+		return
+	apply_stats({"felicidad": amount})
 
 
 func can_platinum() -> bool:
@@ -245,7 +287,8 @@ func finish_minigame(game_id: String, score: int, earned: int) -> Dictionary:
 # ------------------------------------------------------------------ tienda y ropa
 
 func price_of(kind: String, id: String) -> int:
-	var table: Dictionary = {"food": Catalog.FOODS, "toy": Catalog.TOYS, "clothes": Catalog.CLOTHES}[kind]
+	var table: Dictionary = {"food": Catalog.FOODS, "toy": Catalog.TOYS, "clothes": Catalog.CLOTHES,
+		"room": Catalog.ROOMS}[kind]
 	var base: int = table[id].price
 	if kind == "food" and has_pet:
 		# La comida sube un poco de precio con el nivel.
@@ -259,6 +302,8 @@ func owns(kind: String, id: String) -> bool:
 			return toys.has(id)
 		"clothes":
 			return clothes.has(id)
+		"room":
+			return rooms.has(id)
 	return false
 
 
@@ -277,6 +322,8 @@ func buy(kind: String, id: String) -> String:
 			toys.append(id)
 		"clothes":
 			clothes.append(id)
+		"room":
+			rooms.append(id)
 	coins_changed.emit()
 	inventory_changed.emit()
 	SaveManager.save_game()
@@ -324,6 +371,9 @@ func to_dict() -> Dictionary:
 		"next_color_index": next_color_index,
 		"ran_away_name": ran_away_name,
 		"best_scores": best_scores,
+		"rooms": rooms,
+		"room": room,
+		"muted": muted,
 		"last_update_unix": last_update_unix,
 	}
 
@@ -344,6 +394,11 @@ func from_dict(d: Dictionary) -> void:
 	next_color_index = int(d.get("next_color_index", 0))
 	ran_away_name = d.get("ran_away_name", "")
 	best_scores = d.get("best_scores", {})
+	rooms = d.get("rooms", ["cuarto"])
+	room = d.get("room", "cuarto")
+	if not Catalog.ROOMS.has(room) or not rooms.has(room):
+		room = "cuarto"
+	muted = bool(d.get("muted", false))
 	last_update_unix = float(d.get("last_update_unix", now()))
 	if has_pet:
 		# JSON devuelve numeros como float: normalizar enteros.

@@ -126,6 +126,12 @@ def main():
                       tone(hz("C6"), 0.12)))
     write("count", tone(hz("A5"), 0.1, duty=0.5))
     write("go", tone(hz("A6"), 0.25, duty=0.5, release=0.1))
+    write("purr", seq(*[seq(tone(70, 0.07, vol=0.3, wave_="triangle", vib=2.0, release=0.03),
+                            tone(0, 0.03, vol=0.04, wave_="noise")) for _ in range(6)]))
+    write("snap", mix(tone(0, 0.12, vol=0.35, wave_="noise", release=0.05),
+                      tone(180, 0.12, vol=0.3, duty=0.3, slide=-900)))
+    write("jump", tone(250, 0.15, vol=0.25, duty=0.25, slide=1600, release=0.06))
+    write("swipe", tone(300, 0.08, vol=0.2, duty=0.25, slide=3000, release=0.04))
     for i, n in enumerate(["C5", "E5", "G5", "C6"]):
         write(f"note_{i}", tone(hz(n), 0.12, duty=0.25, release=0.08))
 

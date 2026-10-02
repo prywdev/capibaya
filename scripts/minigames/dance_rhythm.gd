@@ -4,9 +4,7 @@ extends MinigameBase
 const BPM := 120.0
 const BEATS := 64
 const TRAVEL := 1.6  # segundos que tarda una flecha en llegar
-const HIT_Y := 214.0
-const SPAWN_Y := 40.0
-const LANE_X := [270.0, 310.0, 350.0, 390.0]
+const SPAWN_Y := 44.0
 const LANES := ["left", "down", "up", "right"]
 const PERFECT := 0.07
 const GOOD := 0.15
@@ -18,6 +16,8 @@ var combo := 0
 var _feedback: Label
 var _song_started := false
 var _receptors: Array[Sprite2D] = []
+var HIT_Y := 214.0
+var LANE_X: Array[float] = []
 
 
 func _configure() -> void:
@@ -28,7 +28,17 @@ func _configure() -> void:
 
 
 func setup() -> void:
-	pet = make_pet(Vector2(130, 236), 2.0)
+	# Horizontal: carriles a la derecha y capibara a la izquierda.
+	# Vertical: carriles al centro y el capibara baila detras, arriba.
+	HIT_Y = H - 56
+	var cx := W / 2.0 if UiSetup.is_portrait() else W - 150.0
+	for i in 4:
+		LANE_X.append(cx + (i - 1.5) * 40.0)
+	if UiSetup.is_portrait():
+		pet = make_pet(Vector2(W / 2.0, H * 0.42), 2.0)
+		pet.modulate = Color(1, 1, 1, 0.8)
+	else:
+		pet = make_pet(Vector2(W * 0.27, H - 34), 2.0)
 	music = AudioStreamPlayer.new()
 	music.stream = load("res://assets/sfx/dance_track.wav")
 	music.finished.connect(end_game)
@@ -44,18 +54,18 @@ func setup() -> void:
 		_receptors.append(r)
 		# Botones tactiles bajo cada carril
 		var b := UIKit.icon_button("ui:arrow_" + LANES[i], "", 30)
-		b.position = Vector2(LANE_X[i] - 15, 236)
+		b.position = Vector2(LANE_X[i] - 15, H - 34)
 		b.button_down.connect(_hit.bind(i))
 		ui.add_child(b)
 
-	_feedback = UIKit.label("", 16)
+	_feedback = UIKit.label("", UIKit.FONT)
 	_feedback.add_theme_color_override("font_outline_color", UIKit.INK)
 	_feedback.add_theme_constant_override("outline_size", 4)
-	_feedback.position = Vector2(270, 150)
+	_feedback.position = Vector2(LANE_X[0] - 10, HIT_Y - 70)
 	ui.add_child(_feedback)
 
-	var hint := UIKit.label("Flechas, WASD o toca los botones", 16, UIKit.PAPER)
-	hint.position = Vector2(150, 40)
+	var hint := UIKit.label("Flechas, WASD o toca", UIKit.FONT, UIKit.PAPER)
+	hint.position = Vector2(W / 2.0 - 60, 44)
 	ui.add_child(hint)
 	get_tree().create_timer(4.0).timeout.connect(hint.queue_free)
 

@@ -65,12 +65,13 @@ func play(anim: String) -> void:
 		base.play(anim)
 
 
-## Reproduce una animacion `loops` veces y vuelve a la animacion `then`.
+## Reproduce una animacion `loops` veces y vuelve a la animacion `then`
+## (si `then` es "" se deja la animacion como esta y decide quien llama).
 func play_action(anim: String, loops := 1, then := "idle") -> void:
 	base.play(anim)
 	base.frame = 0
 	await get_tree().create_timer(AsepriteSheet.anim_duration(anim) * loops).timeout
-	if is_inside_tree():
+	if is_inside_tree() and then != "":
 		base.play(then)
 	action_finished.emit()
 

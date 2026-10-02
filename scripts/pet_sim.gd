@@ -58,26 +58,27 @@ static func level_up_coins(level: int) -> int:
 
 
 ## Avanza la simulacion `seconds` segundos. Modifica `pet` y devuelve eventos.
-static func simulate(pet: Dictionary, seconds: float) -> Dictionary:
+## `mods`: multiplicador de decaimiento por barra (bonus del cuarto).
+static func simulate(pet: Dictionary, seconds: float, mods := {}) -> Dictionary:
 	var events := {"ran_away": false, "woke": false, "levels": 0}
 	var remaining := minf(seconds, MAX_OFFLINE_SECONDS)
 	while remaining > 0.0:
 		var dt := minf(STEP_SECONDS, remaining)
 		remaining -= dt
-		_step(pet, dt, events)
+		_step(pet, dt, events, mods)
 		if events.ran_away:
 			break
 	return events
 
 
-static func _step(pet: Dictionary, dt: float, events: Dictionary) -> void:
+static func _step(pet: Dictionary, dt: float, events: Dictionary, mods: Dictionary) -> void:
 	var hours := dt / 3600.0
 	var level: int = pet.level
 	var mult := difficulty(level)
 	var stats: Dictionary = pet.stats
 	var sleeping: bool = pet.sleeping
 	for s in STATS:
-		var rate: float = BASE_DECAY[s] * mult
+		var rate: float = BASE_DECAY[s] * mult * mods.get(s, 1.0)
 		if sleeping:
 			rate *= 0.5
 		stats[s] = clampf(stats[s] - rate * hours, 0.0, 100.0)

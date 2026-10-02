@@ -16,6 +16,9 @@ const GRAY := Color("9a9aa8")
 const GRAY_L := Color("d0d0dc")
 const NIGHT := Color("222034")
 const PLAT := Color("cfe8ff")
+## Tamanos de letra (Jersey 10 se lee bien a partir de 20).
+const FONT := 20
+const FONT_BIG := 36
 
 const ROPA_ICON_CENTER := {
 	"gafas": Vector2(45, 30), "bufanda": Vector2(41, 41), "mono": Vector2(40, 23),
@@ -64,13 +67,11 @@ static func stylebox(bg: Color, border := INK, width := 2, bottom := -1, margin 
 
 
 static func build_theme() -> Theme:
-	var font: FontFile = load("res://assets/fonts/PixelifySans-Regular.ttf")
-	font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	var font: FontFile = load("res://assets/fonts/Jersey10-Regular.ttf")
 	font.hinting = TextServer.HINTING_NONE
-	font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 	var th := Theme.new()
 	th.default_font = font
-	th.default_font_size = 16
+	th.default_font_size = FONT
 
 	th.set_color("font_color", "Label", INK)
 
@@ -112,18 +113,20 @@ static func build_theme() -> Theme:
 
 	th.set_stylebox("panel", "TooltipPanel", stylebox(PAPER, INK, 1, 1, 3))
 	th.set_color("font_color", "TooltipLabel", INK)
-	th.set_font_size("font_size", "TooltipLabel", 16)
+	th.set_font_size("font_size", "TooltipLabel", FONT)
 	return th
 
 
 ## Ocupa toda la pantalla (bajo un CanvasLayer los anclajes no siempre bastan).
 static func fill_screen(c: Control) -> void:
-	c.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	c.position = Vector2.ZERO
-	c.size = Vector2(480, 270)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-static func label(text: String, size := 16, color := INK) -> Label:
+static func screen() -> Vector2:
+	return UiSetup.screen
+
+
+static func label(text: String, size := FONT, color := INK) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
@@ -188,7 +191,7 @@ static func float_fx(parent: Node, tex_ref: String, pos: Vector2, count := 3, sp
 
 ## Texto flotante tipo "+5" sobre un punto.
 static func float_text(parent: Node, text: String, pos: Vector2, color := INK) -> void:
-	var l := label(text, 16, color)
+	var l := label(text, FONT, color)
 	l.add_theme_color_override("font_outline_color", PAPER)
 	l.add_theme_constant_override("outline_size", 4)
 	l.position = pos - Vector2(20, 8)

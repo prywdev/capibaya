@@ -1,7 +1,6 @@
 extends MinigameBase
 ## Toca la pelota para mantenerla en el aire. Termina cuando toca el suelo.
 
-const GROUND_Y := 244.0
 const RADIUS := 16.0
 
 var pet: Pet
@@ -9,6 +8,7 @@ var ball: Sprite2D
 var vel := Vector2.ZERO
 var gravity := 380.0
 var hits := 0
+var GROUND_Y := 244.0
 
 
 func _configure() -> void:
@@ -19,14 +19,15 @@ func _configure() -> void:
 
 
 func setup() -> void:
-	pet = make_pet(Vector2(240, 256), 1.0)
+	GROUND_Y = H - 26
+	pet = make_pet(Vector2(W / 2.0, H - 14), 1.0)
 	ball = Sprite2D.new()
 	ball.texture = UIKit.tex("item:pelota")
 	ball.scale = Vector2(2, 2)
-	ball.position = Vector2(240, 90)
+	ball.position = Vector2(W / 2.0, H * 0.33)
 	add_child(ball)
-	var hint := UIKit.label("¡Toca la pelota!", 16)
-	hint.position = Vector2(190, 40)
+	var hint := UIKit.label("¡Toca la pelota!", UIKit.FONT)
+	hint.position = Vector2(W / 2.0 - 50, 44)
 	ui.add_child(hint)
 	get_tree().create_timer(3.5).timeout.connect(hint.queue_free)
 
@@ -47,8 +48,8 @@ func tick(delta: float) -> void:
 	vel.y += gravity * delta
 	ball.position += vel * delta
 	ball.rotation += vel.x * delta * 0.05
-	if ball.position.x < RADIUS or ball.position.x > 480 - RADIUS:
-		ball.position.x = clampf(ball.position.x, RADIUS, 480 - RADIUS)
+	if ball.position.x < RADIUS or ball.position.x > W - RADIUS:
+		ball.position.x = clampf(ball.position.x, RADIUS, W - RADIUS)
 		vel.x = -vel.x * 0.9
 		Audio.play("bounce", 0.1, -6.0)
 	if ball.position.y < 40 + RADIUS and vel.y < 0:

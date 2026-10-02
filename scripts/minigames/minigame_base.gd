@@ -13,16 +13,25 @@ var time_left := 0.0
 var running := false
 var finished := false
 var ui: CanvasLayer
+## Tamano logico de la pantalla al empezar (horizontal o vertical).
+var W := 480.0
+var H := 270.0
 var score_label: Label
 var time_label: Label
 
 
 func _ready() -> void:
 	_configure()
+	W = UIKit.screen().x
+	H = UIKit.screen().y
 	var bg := Sprite2D.new()
 	bg.texture = load(background)
-	bg.centered = false
+	bg.position = Vector2(W / 2.0, H - 320)  # fondos de 640x640 alineados abajo
 	add_child(bg)
+	# Si el telefono gira se reinicia el minijuego con el nuevo tamano.
+	UiSetup.screen_changed.connect(func(_s):
+		if not finished:
+			get_tree().reload_current_scene())
 	ui = CanvasLayer.new()
 	add_child(ui)
 	_build_hud()
@@ -72,7 +81,7 @@ func make_pet(pos: Vector2, scale_ := 1.0) -> Pet:
 func _build_hud() -> void:
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", UIKit.stylebox(UIKit.PAPER, UIKit.INK, 0, 2, 4))
-	bar.custom_minimum_size = Vector2(480, 0)
+	bar.custom_minimum_size = Vector2(W, 0)
 	ui.add_child(bar)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
@@ -82,6 +91,7 @@ func _build_hud() -> void:
 	h.add_child(back)
 	var t := UIKit.label(title)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.clip_text = true
 	h.add_child(t)
 	score_label = UIKit.label("")
 	h.add_child(score_label)
@@ -99,12 +109,12 @@ func _update_hud() -> void:
 
 
 func _countdown() -> void:
-	var big := UIKit.label("", 32)
+	var big := UIKit.label("", UIKit.FONT_BIG)
 	big.add_theme_color_override("font_outline_color", UIKit.PAPER)
 	big.add_theme_constant_override("outline_size", 8)
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	big.size = Vector2(480, 40)
-	big.position = Vector2(0, 110)
+	big.size = Vector2(W, 40)
+	big.position = Vector2(0, H * 0.4)
 	ui.add_child(big)
 	for n in ["3", "2", "1"]:
 		big.text = n
@@ -163,7 +173,7 @@ func end_game() -> void:
 	ui.add_child(dim)
 	ui.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 220
+	panel.custom_minimum_size.x = minf(240, W - 16)
 	center.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
@@ -175,7 +185,7 @@ func end_game() -> void:
 	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sl)
 	if result.record:
-		var r := UIKit.label("¡Nuevo récord!", 16, Color("d04f7f"))
+		var r := UIKit.label("¡Nuevo récord!", UIKit.FONT, Color("d04f7f"))
 		r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(r)
 	var reward := HBoxContainer.new()
@@ -196,7 +206,7 @@ func end_game() -> void:
 	home.pressed.connect(func(): Router.go(Router.HOME))
 	buttons.add_child(home)
 	if again.disabled and GameState.has_pet:
-		v.add_child(UIKit.label("Tu capibara está cansado", 16, UIKit.BROWN))
+		v.add_child(UIKit.label("Tu capibara está cansado", UIKit.FONT, UIKit.BROWN))
 
 
 ## Posicion del puntero/toque en coordenadas del juego, o null.

@@ -48,14 +48,49 @@ const GAMES := {
 		"scene": "res://scenes/minigames/ball_bounce.tscn"},
 	"memory": {"name": "Memoria", "icon": "ui:star",
 		"scene": "res://scenes/minigames/memory.tscn"},
+	"croc_run": {"name": "Cocodrilo", "icon": "ui:croc",
+		"scene": "res://scenes/minigames/croc_run.tscn"},
 }
 
-## Lo que el capibara pide en su globo de dialogo para cada barra baja.
+## Lo que el capibara pide en su globo de dialogo (solo iconos/emojis).
 const NEEDS := {
-	"hambre": {"icon": "item:manzana", "text": "¡Tengo hambre!"},
-	"felicidad": {"icon": "item:pelota", "text": "¡Juega conmigo!"},
-	"energia": {"icon": "ui:moon", "text": "Tengo sueño..."},
-	"higiene": {"icon": "ui:bubbles", "text": "¡Quiero un baño!"},
+	"hambre": ["ui:emo_hungry", "item:manzana"],
+	"felicidad": ["ui:emo_sad", "item:pelota"],
+	"energia": ["ui:emo_tired", "ui:moon"],
+	"higiene": ["ui:emo_dirty", "ui:bubbles"],
+}
+
+## Respuestas del capibara a una accion (solo iconos/emojis).
+const REACTIONS := {
+	"lleno": ["ui:emo_full", "ui:check"],
+	"cansado": ["ui:emo_tired", "ui:zzz"],
+	"durmiendo": ["ui:emo_sleepy", "ui:zzz"],
+	"limpio": ["ui:emo_cool", "ui:drop"],
+	"sin_comida": ["ui:emo_sad", "ui:bag"],
+	"caricia": ["ui:emo_love", "ui:heart"],
+	"feliz": ["ui:emo_happy"],
+	"platinar": ["ui:emo_star", "ui:trophy"],
+	"despierto": ["ui:emo_angry", "ui:zzz"],
+	"nuevo_nombre": ["ui:emo_star", "ui:pencil"],
+	"cuarto": ["ui:emo_happy", "ui:house"],
+}
+
+const RENAME_PRICE := 50
+const CREDIT := "Capibaya · un juego de PRYW"
+
+## Cuartos: fondo, precio, comportamiento del capibara y bonus a las barras
+## (multiplicador del decaimiento: < 1 baja mas lento).
+const ROOMS := {
+	"cuarto": {"name": "Cuarto", "price": 0, "bg": "res://assets/ui/bg/room.png",
+		"behavior": "normal", "mods": {}},
+	"jardin": {"name": "Jardín", "price": 250, "bg": "res://assets/ui/bg/garden.png",
+		"behavior": "pastar", "mods": {"hambre": 0.8}},
+	"playa": {"name": "Playa", "price": 350, "bg": "res://assets/ui/bg/beach.png",
+		"behavior": "jugar", "mods": {"felicidad": 0.8}},
+	"onsen": {"name": "Termas", "price": 450, "bg": "res://assets/ui/bg/onsen.png",
+		"behavior": "banarse", "mods": {"higiene": 0.6, "energia": 0.9}},
+	"disco": {"name": "Disco", "price": 600, "bg": "res://assets/ui/bg/disco.png",
+		"behavior": "bailar", "mods": {"felicidad": 0.7}},
 }
 
 const STAT_ICONS := {

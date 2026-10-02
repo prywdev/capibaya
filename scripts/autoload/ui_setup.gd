@@ -1,5 +1,9 @@
 extends Node
-## Tema global, escalado pixel perfect y herramientas de depuracion.
+## Tema global, escalado adaptable (horizontal / vertical) y herramientas de depuracion.
+##
+## La pantalla logica mide 480x270 en horizontal y 270x480 en vertical; con
+## aspect "expand" crece por el lado sobrante. Las escenas leen `screen` y se
+## reacomodan con la senal `screen_changed`.
 ##
 ## Argumentos de depuracion (despues de `--` en la linea de comandos):
 ##   --fresh                 empieza sin partida guardada (no borra el archivo hasta guardar)
@@ -12,6 +16,12 @@ extends Node
 ##   --open=<food|toys|games|shop|wardrobe>  abre esa ventana en la pantalla principal
 ##   --shot=<ruta.png>       guarda una captura tras --shot-delay segundos (def. 2) y sale
 
+signal screen_changed(size: Vector2)
+
+const LANDSCAPE := Vector2i(480, 270)
+const PORTRAIT := Vector2i(270, 480)
+
+var screen := Vector2(480, 270)
 var _args := {}
 
 
@@ -26,7 +36,7 @@ func _ready() -> void:
 	default_theme.default_font_size = th.default_font_size
 	ThemeDB.fallback_font = th.default_font
 	ThemeDB.fallback_font_size = th.default_font_size
-	get_tree().root.size_changed.connect(_update_stretch)
+	get_tree().root.size_changed.connect(func(): _update_stretch.call_deferred())
 	_update_stretch()
 	_parse_args()
 	_apply_debug_args()
@@ -40,14 +50,23 @@ func arg(arg_name: String, default := "") -> String:
 	return _args.get(arg_name, default)
 
 
+func is_portrait() -> bool:
+	return screen.y > screen.x
+
+
 func _update_stretch() -> void:
-	# Escala entera cuando cabe (pixeles nitidos); fraccional en pantallas pequenas.
 	var win := get_tree().root
 	var size := DisplayServer.window_get_size()
-	if size.x >= 480 and size.y >= 270:
-		win.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_INTEGER
-	else:
-		win.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	var base := PORTRAIT if size.y > size.x else LANDSCAPE
+	if win.content_scale_size != base:
+		win.content_scale_size = base
+	# Escala fraccional: con "expand" llena toda la pantalla (la entera deja bordes).
+	win.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	var factor := minf(float(size.x) / base.x, float(size.y) / base.y)
+	var new_screen := (Vector2(size) / maxf(factor, 0.01)).floor()
+	if new_screen != screen:
+		screen = new_screen
+		screen_changed.emit(screen)
 
 
 func _parse_args() -> void:
@@ -71,6 +90,10 @@ func _apply_debug_args() -> void:
 				GameState.pet.stats[PetSim.STATS[i]] = float(v[i])
 	if _args.has("advance") and GameState.has_pet:
 		GameState.advance(float(_args.advance) * 3600.0)
+	if _args.has("room"):
+		if not GameState.rooms.has(_args.room):
+			GameState.rooms.append(_args.room)
+		GameState.room = _args.room
 	if _args.has("coins"):
 		GameState.coins = int(_args.coins)
 	if _args.has("clothes"):
