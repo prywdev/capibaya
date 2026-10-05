@@ -147,6 +147,25 @@ const engine = new Engine(GODOT_CONFIG);
 		setTimeout(hide, 300);
 	}, fail);
 }());
+
+// Actualizaciones: busca una version nueva al abrir, al volver a la pestana y cada
+// 30 min. El service worker (parcheado por tools/export_web.py) se activa solo y
+// recarga la pagina. La partida no se pierde: se guarda al salir de la pestana.
+(function () {
+	if (!('serviceWorker' in navigator)) return;
+	function check() {
+		navigator.serviceWorker.getRegistration().then(function (reg) {
+			if (!reg) return;
+			if (reg.waiting) reg.waiting.postMessage('update');
+			reg.update().catch(function () {});
+		});
+	}
+	document.addEventListener('visibilitychange', function () {
+		if (document.visibilityState === 'visible') check();
+	});
+	setInterval(check, 30 * 60 * 1000);
+	setTimeout(check, 5000);
+}());
 </script>
 </body>
 </html>

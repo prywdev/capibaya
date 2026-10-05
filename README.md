@@ -96,14 +96,17 @@ godot --path . -- --pet=Capi --room=disco --decor=disco:fondo:neon,disco:suelo:p
 ## Exportar a Web
 
 ```sh
-godot --headless --path . --export-release "Web" build/web/index.html
+python tools/export_web.py                   # exporta a build/web y parchea el service worker
 cd build/web && python -m http.server 8765   # abrir http://localhost:8765
 ```
+
+**Importante:** el servidor (Dockerfile) solo copia `build/web/`. Después de cambiar el juego hay que exportar y subir `build/web` en el mismo push, o el juego publicado no cambia. `tools/export_web.py` usa `godot` del PATH o la variable `GODOT` con la ruta del ejecutable.
 
 El preset usa la variante *sin threads*, así que no necesita cabeceras COOP/COEP y se puede subir tal cual a itch.io, GitHub Pages o a la imagen de Nginx del `Dockerfile`.
 
 - La página de carga es `web/shell.html`: el título Capibaya y un desfile de capibaras mientras baja el juego.
-- La PWA está activada (icono del capibara e instalable en el teléfono). El service worker guarda caché, así que tras publicar una versión nueva puede hacer falta recargar dos veces.
+- La PWA está activada (icono del capibara e instalable en el teléfono). `tools/export_web.py` parchea el service worker de Godot para que una versión nueva se active sola y recargue las pestañas abiertas; la página busca versiones nuevas al abrir, al volver a la pestaña y cada 30 min. La partida no se pierde al recargar.
+- `nginx.conf` manda `Cache-Control` para que navegador y Cloudflare siempre revaliden `index.html`, el service worker, `index.js`, `index.pck` e `index.wasm`. Tras publicar, si usas Cloudflare, purga la caché (Caching → Configuration → Purge Everything).
 - Si el editor de Godot está abierto mientras se edita `export_presets.cfg`, puede reescribirlo. Revisa que se mantengan `include_filter="*.json"` y `exclude_filter`.
 
 ## Repositorio
