@@ -1,20 +1,27 @@
 extends MinigameBase
 ## Estilo "dinosaurio de Chrome": el capibara va montado en su cocodrilo por el rio.
 ## Salta troncos y rocas, agachate bajo las garzas y recoge monedas.
-## Un choque termina la carrera.
+## Hay 3 vidas: cada choque quita una y da un momento de invencibilidad.
 
 const GRAVITY := 1250.0
 const JUMP_SPEED := 400.0
 const RIDER_OFFSET := Vector2(-6, -21)  # el capibara sentado en el lomo
-const STAND_BOX := Rect2(-30, -58, 62, 58)
-const DUCK_BOX := Rect2(-30, -32, 62, 32)
+const STAND_BOX := Rect2(-24, -50, 48, 48)
+const DUCK_BOX := Rect2(-24, -28, 48, 26)
+const START_SPEED := 130.0
+const MAX_SPEED := 250.0
+const LIVES := 3
+const INVINCIBLE := 1.2
+const COYOTE := 0.1  # se puede saltar un instante despues de dejar el agua
+const JUMP_BUFFER := 0.15  # un toque un poco antes de aterrizar salta al aterrizar
+const HERON_DISTANCE := 2500.0
 
 var pet: Pet
 var croc: Sprite2D
 var ground := 230.0
 var vy := 0.0
 var ducking := false
-var speed := 150.0
+var speed := START_SPEED
 var distance := 0.0
 var coins_got := 0
 var things: Array[Dictionary] = []  # {node, kind, box}
@@ -25,6 +32,11 @@ var _flap := 0.0
 var _duck_key := false
 var _duck_button := false
 var _x := 130.0
+var lives := LIVES
+var hearts: HBoxContainer
+var _invincible := 0.0
+var _air_time := 0.0
+var _jump_buffer := 0.0
 
 
 func _configure() -> void:
@@ -77,12 +89,16 @@ func setup() -> void:
 	coins_label.add_theme_constant_override("outline_size", 4)
 	hb.add_child(coins_label)
 	ui.add_child(hb)
+	hearts = HBoxContainer.new()
+	hearts.position = Vector2(6, 58)
+	ui.add_child(hearts)
+	_update_hearts()
 
 	var hint := UIKit.label("Toca para saltar · botón de abajo para agacharte", UIKit.FONT, UIKit.INK)
 	hint.add_theme_stylebox_override("normal", UIKit.stylebox(UIKit.PAPER, UIKit.INK, 1, 1, 2))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = minf(W - 12, 360)
-	hint.position = Vector2(6, 64)
+	hint.position = Vector2(6, 80)
 	ui.add_child(hint)
 	get_tree().create_timer(4.5).timeout.connect(hint.queue_free)
 
@@ -107,16 +123,30 @@ func _on_ground() -> bool:
 	return croc.position.y >= ground and vy >= 0.0
 
 
+func _update_hearts() -> void:
+	for c in hearts.get_children():
+		c.queue_free()
+	for i in LIVES:
+		var h := UIKit.icon("ui:heart")
+		h.modulate = Color.WHITE if i < lives else Color(0.2, 0.2, 0.3, 0.5)
+		hearts.add_child(h)
+
+
 func _jump() -> void:
-	if not running or not _on_ground():
+	if not running:
 		return
+	if not _on_ground() and _air_time > COYOTE:
+		_jump_buffer = JUMP_BUFFER
+		return
+	_jump_buffer = 0.0
+	_air_time = COYOTE + 1.0  # no se puede volver a saltar en el aire
 	vy = -JUMP_SPEED
 	Audio.play("jump", 0.05)
 	UIKit.float_fx(self, "fx:bubble", croc.position + Vector2(0, -2), 3, 18)
 
 
 func tick(delta: float) -> void:
-	speed = minf(150.0 + distance / 35.0, 360.0)
+	speed = minf(START_SPEED + distance / 60.0, MAX_SPEED)
 	distance += speed * delta
 	score = int(distance / 10.0) + coins_got * 5
 
@@ -125,6 +155,22 @@ func tick(delta: float) -> void:
 	croc.position.y = minf(croc.position.y + vy * delta, ground)
 	if croc.position.y >= ground:
 		vy = 0.0
+		_air_time = 0.0
+	else:
+		_air_time += delta
+	if _jump_buffer > 0.0:
+		_jump_buffer -= delta
+		if _on_ground():
+			_jump()
+	if _invincible > 0.0:
+		_invincible -= delta
+		var blink := 0.35 if int(_invincible * 10) % 2 == 0 else 1.0
+		pet.modulate.a = blink
+		croc.modulate.a = blink
+		if _invincible <= 0.0:
+			pet.modulate.a = 1.0
+			croc.modulate.a = 1.0
+			croc.texture = _frame("croc", 0, Vector2(48, 24))
 	ducking = (_duck_key or _duck_button) and _on_ground()
 	pet.play("dormir" if ducking else "feliz")
 	var bob := sin(distance / 16.0) if _on_ground() else 0.0
@@ -138,7 +184,7 @@ func tick(delta: float) -> void:
 	_next_spawn -= speed * delta
 	if _next_spawn <= 0.0:
 		_spawn()
-		var min_gap := speed * 0.75 + 60.0  # siempre da tiempo de caer y volver a saltar
+		var min_gap := speed * 0.9 + 90.0  # siempre da tiempo de caer y volver a saltar
 		_next_spawn = randf_range(min_gap, min_gap + 220.0)
 
 	_flap += delta
@@ -164,24 +210,25 @@ func tick(delta: float) -> void:
 			UIKit.float_fx(self, "fx:star", n.position, 2, 6)
 			n.queue_free()
 			things.erase(t)
-		else:
+		elif _invincible <= 0.0:
 			_crash()
-			return
+			if lives <= 0:
+				return
 
 
 func _spawn() -> void:
 	var r := randf()
 	if r < 0.4:
 		_add("tronco", load("res://assets/ui/log.png"), Vector2(1.5, 1.5), Vector2(0, -8),
-			ground, Rect2(-20, -18, 40, 16))
+			ground, Rect2(-15, -15, 30, 12))
 	elif r < 0.65:
-		_add("roca", UIKit.tex("ui:rock"), Vector2(2, 2), Vector2(0, -8), ground, Rect2(-11, -26, 22, 24))
-	elif distance > 1200:
+		_add("roca", UIKit.tex("ui:rock"), Vector2(2, 2), Vector2(0, -8), ground, Rect2(-8, -22, 16, 18))
+	elif distance > HERON_DISTANCE:
 		_add("garza", _frame("bird", 0, Vector2(32, 20)), Vector2(1.5, 1.5), Vector2.ZERO,
-			ground - 50, Rect2(-18, -9, 36, 18))
+			ground - 50, Rect2(-14, -7, 28, 14))
 	else:
 		_add("tronco", load("res://assets/ui/log.png"), Vector2(1.5, 1.5), Vector2(0, -8),
-			ground, Rect2(-20, -18, 40, 16))
+			ground, Rect2(-15, -15, 30, 12))
 	# Monedas: a ras del agua o arriba (hay que saltar)
 	if randf() < 0.6:
 		var high := randf() < 0.5
@@ -203,13 +250,19 @@ func _add(kind: String, tex: Texture2D, scale_: Vector2, offset: Vector2, y: flo
 
 
 func _crash() -> void:
+	lives -= 1
+	_update_hearts()
 	croc.texture = _frame("croc", 1, Vector2(48, 24))
-	pet.play("triste")
 	Audio.play("snap")
 	var t := create_tween()
 	t.tween_property(self, "position:x", 5.0, 0.04)
 	t.tween_property(self, "position:x", -5.0, 0.04)
 	t.tween_property(self, "position:x", 0.0, 0.04)
+	if lives > 0:
+		_invincible = INVINCIBLE
+		Audio.play("miss", 0.0, -6.0)
+		return
+	pet.play("triste")
 	end_game()
 
 

@@ -28,7 +28,7 @@ const ROPA_ICON_CENTER := {
 static var _tex_cache := {}
 
 
-## Textura a partir de una referencia "item:<tag>", "ui:<nombre>", "fx:<nombre>" o "ropa:<id>".
+## Textura a partir de una referencia "item:<tag>", "ui:<nombre>", "fx:<nombre>", "ropa:<id>" o "decor:<id>".
 static func tex(ref: String) -> Texture2D:
 	if _tex_cache.has(ref):
 		return _tex_cache[ref]
@@ -46,6 +46,13 @@ static func tex(ref: String) -> Texture2D:
 			a.atlas = load("res://assets/sprites/ropa/%s.png" % parts[1])
 			var c: Vector2 = ROPA_ICON_CENTER[parts[1]]
 			a.region = Rect2(c - Vector2(8, 8), Vector2(16, 16))
+			t = a
+		"decor":
+			# Primer cuadro de la tira del adorno.
+			var a := AtlasTexture.new()
+			a.atlas = load("res://assets/ui/decor/%s.png" % parts[1])
+			var w: float = a.atlas.get_width() / float(Catalog.DECOR[parts[1]].frames)
+			a.region = Rect2(0, 0, w, a.atlas.get_height())
 			t = a
 		_:
 			t = load(ref)

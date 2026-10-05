@@ -5,16 +5,19 @@ Mascota virtual tipo *tamagotchi* para web, protagonizada por un **capibara en p
 ## Cómo se juega
 
 - **La caja**: al empezar llega una caja; tócala 3 veces para abrirla y ponle nombre a tu capibara.
-- **Barras de estado**: hambre, felicidad, energía e higiene bajan con el **tiempo real**, también con el juego cerrado.
+- **Barras de estado**: hambre, felicidad, energía e higiene bajan con el **tiempo real**, también con el juego cerrado. Está pensado para **dos visitas cortas al día** (unas 12 h entre una y otra): las barras bajan despacio y, por debajo de la mitad, cada vez más lento. Si la energía se acaba con el juego cerrado, el capibara se echa una **siesta solo**. Dormido recupera la energía en unos 7 minutos.
 - **Acciones** (columna izquierda): comer, jugar con juguetes, bailar, bañar y dormir/despertar. Si el capibara está haciendo una gracia, la acción espera a que termine y se ejecuta sola; los botones nunca se bloquean.
 - **Caricias**: mantén presionado (o arrastra) sobre el capibara para acariciarlo. Ronronea, suelta corazones y sube su felicidad (con un tope por caricia). Un toque corto lo saluda.
-- **Minijuegos** (columna derecha): Atrapa la fruta, Baile (ritmo), Pelota, Memoria y **Cocodrilo corredor**. Este último es estilo dinosaurio de Chrome: el capibara va montado en un cocodrilo por el río, salta troncos y rocas, se agacha bajo las garzas y recoge monedas. Los minijuegos dan monedas y XP, y cansan al capibara.
+- **Minijuegos** (columna derecha): Atrapa la fruta, Baile (ritmo), **Ping-pong** contra el capibara, Memoria y **Cocodrilo corredor**. Este último es estilo dinosaurio de Chrome: el capibara va montado en un cocodrilo por el río, salta troncos y rocas, se agacha bajo las garzas y recoge monedas (3 vidas). En el ping-pong tu paleta está abajo y la del capibara arriba; gana quien llegue a 5 puntos. Los minijuegos dan monedas y XP, y cansan un poco al capibara. Son la forma principal de juntar monedas para la ropa y la decoración.
 - **Cuartos** (icono de casa): cuarto, jardín, playa, termas y disco. Cada uno cambia lo que hace el capibara (pastar, jugar con la pelota, remojarse en la poza, bailar) y hace que una barra baje más lento.
-- **Tienda**: comida, juguetes y ropa (gafas, bufanda, moño, sombrero, corona). La hierba es gratis e ilimitada.
-- **Armario**: equipa una prenda por zona (cabeza, cara y cuello).
+- **Decoración** (Cuartos → Decorar): cada cuarto tiene 4 huecos (pared/cielo, piso izquierda, piso derecha y centro) y 23 adornos animados según el cuarto: cuadro, lámpara, reloj de péndulo, girasol, fuente, mariposas, palmera, cometa, linterna de papel, bola de espejos, letrero neón, etc. Es lo más caro del juego (600–2500 monedas). Se compran una vez y se pueden cambiar de lugar.
+- **Tienda**: comida, juguetes y ropa. La hierba es gratis e ilimitada.
+- **Comida especial**: lata **V220** (energía), **chocolates** (felicidad), jabón (higiene) y batido (hambre). Suben mucho una barra y se pueden tomar aunque esté lleno, pero rinden menos si se toman seguidas, hay un tope de 3 al día y se guardan máximo 5 de cada una.
+- **Ropa**: 29 prendas en tres zonas (cabeza, cara y cuello): gorras, sombreros, casco vikingo, tiara, gafas de sol, monóculo, bigote, corbata, collar de perlas… Las nuevas cuestan 400–1500 monedas.
+- **Armario**: equipa una prenda por zona (cabeza, cara y cuello), con filtros por zona.
 - **Niveles**: cada acción útil y cada minijuego dan XP, y el capibara gana un poco de XP por hora si está bien cuidado. A más nivel, más exigente: las barras bajan más rápido, las acciones rinden menos y se queja antes.
 - **Platino**: en el nivel 30 aparece el botón **¡Platinar!**. Se suma un platino (🏆 en el HUD y ★ junto al nombre) y llega un capibara nuevo de otro color (café → dorado → plata → rosa → azul → …). Las monedas, la ropa y los juguetes se conservan.
-- **Escape**: si 2 o más barras se quedan en 0 demasiado tiempo (24 h en nivel 1 y 12 h en nivel 30), el capibara se escapa. Se pierde todo menos los platinos.
+- **Escape**: si 2 o más barras se quedan en 0 demasiado tiempo (36 h en nivel 1 y 24 h en nivel 30, unos 3 días sin cuidarlo en total), el capibara se escapa. Se pierde todo menos los platinos. Olvidarlo un día entero no basta para que se vaya.
 - **Humor**: la barra inferior muestra el nombre y la carita de humor. Tócala para **cambiar el nombre** (cuesta 50 monedas).
 - **El capibara habla con emojis**: cuando le falta algo lo pide en un globo con un emoji y el icono de la acción. No usa texto. Hace sonidos cuando está muy incómodo y cuando está muy feliz.
 - **Ajustes** (engrane): sonido, cambiar nombre y copias de seguridad de la partida.
@@ -34,6 +37,15 @@ El servidor solo entrega archivos estáticos (Nginx), así que cada navegador y 
 
 Si cambia el dominio, el navegador lo trata como otro sitio y no verá la partida anterior. En ese caso también hay que usar una copia.
 
+### Actualizaciones sin perder la partida
+
+- **No cambies `config/name="Capibaya"`** en `project.godot` ni `LS_KEY` en `save_manager.gd`: en Web la carpeta `user://` depende del nombre del proyecto y la partida “desaparecería”.
+- El guardado lleva `version` (`GameState.SAVE_VERSION`). Si cambias el formato, sube la versión y agrega un paso en `GameState._migrate()` que **solo agregue** datos.
+- Antes de migrar se guarda una copia del original (`user://save_backup_v<N>.json` y `localStorage["capi_tamagochi_save_v<N>"]`).
+- Si un objeto se quita del catálogo, la partida se carga igual: los ids desconocidos se descartan.
+- Si una página vieja (en caché) abre un guardado más nuevo, no lo sobrescribe.
+- `tests/test_save.gd` carga un guardado v1 y comprueba que no se pierde nada.
+
 ## Estructura
 
 ```
@@ -41,17 +53,19 @@ assets/          sprites (copiados de references/), ui generada, sfx, fuentes
 scenes/          boot, box_intro, home, ran_away, platinum, minigames/*
 scripts/
   autoload/      GameState, SaveManager, Audio, Router, UiSetup
-  pet_sim.gd     reglas puras de la simulación (decaimiento, XP, humor, escape)
-  catalog.gd     comida, juguetes, ropa, minijuegos y colores
+  pet_sim.gd     reglas puras de la simulación (decaimiento, XP, humor, escape, comida especial)
+  catalog.gd     comida, juguetes, ropa, decoración, minijuegos y colores
+  room_decor.gd  adornos animados del cuarto actual
   aseprite_sheet.gd  lee los JSON de Aseprite y arma los SpriteFrames
   pet/pet.gd     capibara + capas de ropa sincronizadas + shader de color
   ui/            HUD, globo de diálogo, ventanas, helpers de estilo
-  minigames/     base común + 4 minijuegos
+  minigames/     base común + 5 minijuegos
 shaders/         pet_color.gdshader (recolorea solo el pelaje)
 tools/           gen_assets.py (iconos, emojis, fondos, cocodrilo, icono de la app),
+                 gen_clothes.py (ropa extra), gen_decor.py (decoración e iconos de comida especial),
                  gen_sfx.py (sonidos chiptune) y gen_shell.py (pantalla de carga web)
 web/             shell_template.html -> shell.html: pantalla de carga con el desfile de capibaras
-tests/           test_pet_sim.gd
+tests/           test_pet_sim.gd, test_save.gd
 references/      archivos originales (Aseprite, PNG, fuente)
 ```
 
@@ -63,9 +77,12 @@ Requisitos: Godot 4.7 y Python 3 con Pillow (solo para regenerar assets).
 
 ```sh
 python tools/gen_assets.py     # regenera assets/ui
+python tools/gen_clothes.py    # regenera la ropa extra (assets/sprites/ropa)
+python tools/gen_decor.py      # regenera la decoración (assets/ui/decor)
 python tools/gen_sfx.py        # regenera assets/sfx
 python tools/gen_shell.py      # regenera web/shell.html (pantalla de carga)
 godot --headless --path . -s res://tests/test_pet_sim.gd   # pruebas de la simulación
+godot --headless --path . -s res://tests/test_save.gd      # pruebas de migración del guardado
 godot --path .                 # jugar en escritorio
 ```
 
@@ -73,6 +90,7 @@ Atajos de depuración (solo en builds debug): **F9** adelanta 6 h, **F10** sube 
 
 ```sh
 godot --path . -- --fresh --pet=Capi --level=30 --goto=res://scenes/home.tscn
+godot --path . -- --pet=Capi --room=disco --decor=disco:fondo:neon,disco:suelo:pista --goto=res://scenes/home.tscn
 ```
 
 ## Exportar a Web

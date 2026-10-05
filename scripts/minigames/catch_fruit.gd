@@ -65,7 +65,7 @@ func tick(delta: float) -> void:
 		var s: Sprite2D = it.sprite
 		s.position.y += it.speed * delta
 		s.rotation += delta * 2.0
-		if s.position.y > GROUND_Y - 34 and s.position.y < GROUND_Y - 4 and absf(s.position.x - mouth_x) < 24 and _stun <= 0.0:
+		if s.position.y > GROUND_Y - 44 and s.position.y < GROUND_Y and absf(s.position.x - mouth_x) < 30 and _stun <= 0.0:
 			_catch(it)
 		elif s.position.y > H + 10:
 			s.queue_free()
@@ -76,10 +76,10 @@ func _spawn() -> void:
 	var s := Sprite2D.new()
 	var points := 1
 	var r := randf()
-	if r < 0.22 + _progress() * 0.1:
+	if r < 0.12 + _progress() * 0.06:
 		s.texture = UIKit.tex("ui:rock")
 		points = -3
-	elif r < 0.3 + _progress() * 0.1:
+	elif r < 0.22 + _progress() * 0.06:
 		s.texture = UIKit.tex("item:pastel")
 		points = 3
 	else:
@@ -105,7 +105,8 @@ func _catch(it: Dictionary) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
+	# Solo sigue al dedo/raton mientras esta presionado (no al pasar el puntero).
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		_target_x = event.position.x
 	var p = press_position(event)
 	if p != null:

@@ -11,6 +11,7 @@ const PET_SESSION_MAX := 15.0  # felicidad maxima por sesion de caricias
 var pet: Pet
 var world: Node2D
 var bg: Sprite2D
+var decor: RoomDecor
 var onsen_water: Sprite2D
 var night: CanvasModulate
 var ui: CanvasLayer
@@ -80,7 +81,7 @@ func _ready() -> void:
 	if UiSetup.has_arg("open"):
 		var opener := {"food": _open_food, "toys": _open_toys, "games": _open_games,
 			"shop": _open_shop, "wardrobe": _open_wardrobe, "rooms": _open_rooms,
-			"settings": _open_settings, "rename": _open_rename}
+			"decor": _open_decor, "settings": _open_settings, "rename": _open_rename}
 		opener.get(UiSetup.arg("open"), func(): pass).call()
 
 
@@ -91,6 +92,8 @@ func _build_world() -> void:
 	add_child(world)
 	bg = Sprite2D.new()
 	world.add_child(bg)
+	decor = RoomDecor.new()
+	world.add_child(decor)
 	pet = Pet.new()
 	pet.scale = Vector2(2, 2)
 	pet.set_color_index(GameState.pet.color_index)
@@ -176,6 +179,7 @@ func _layout() -> void:
 	screen = UIKit.screen()
 	floor_y = screen.y - FLOOR_OFFSET
 	bg.position = Vector2(screen.x / 2.0, screen.y - BG_SIZE / 2.0)
+	decor.position = bg.position - Vector2(BG_SIZE, BG_SIZE) / 2.0
 	onsen_water.position = Vector2(round(screen.x / 2.0 - 150), screen.y - 84)
 	hud.layout()
 	_place_columns()
@@ -217,6 +221,7 @@ func _pet_floor() -> float:
 func _apply_room() -> void:
 	var data: Dictionary = Catalog.ROOMS[GameState.room]
 	bg.texture = load(data.bg)
+	decor.build(GameState.room)
 	onsen_water.visible = GameState.room == "onsen"
 	if _room_tween:
 		_room_tween.kill()
@@ -548,22 +553,41 @@ func _show_result(result: String) -> bool:
 func _open_food() -> void:
 	_open_modal("Comida", 456)
 	var grid := modal.grid(84)
+	var specials := []
 	for id in Catalog.FOODS:
 		var data: Dictionary = Catalog.FOODS[id]
 		var free: bool = data.get("free", false)
 		var count: int = GameState.food.get(id, 0)
 		if not free and count <= 0:
 			continue
+		if data.get("special", false):
+			specials.append(id)
+			continue
 		var sub := "x%d" % count
 		if id == "hierba":
 			sub = "Gratis %d%%" % int(round(PetSim.hierba_mult(GameState.pet) * 100))
-		var c := Modal.card(data.icon, data.name, sub)
-		c.pressed.connect(func():
-			_close_modal()
-			_request(_do_feed.bind(id)))
-		grid.add_child(c)
+		grid.add_child(_food_card(id, sub))
+	if not specials.is_empty():
+		var left := PetSim.specials_left(GameState.pet, GameState.now())
+		var head := UIKit.label("Especiales · hoy quedan %d" % left, UIKit.FONT, UIKit.BROWN)
+		modal.body.add_child(head)
+		var sgrid := modal.grid(84)
+		for id in specials:
+			var pct := int(round(PetSim.special_mult(GameState.pet, id) * 100))
+			var c := _food_card(id, "x%d · %d%%" % [GameState.food[id], pct])
+			c.disabled = left <= 0
+			sgrid.add_child(c)
 	if GameState.food.is_empty():
 		modal.body.add_child(UIKit.label("Compra más comida en la tienda", UIKit.FONT, UIKit.BROWN))
+
+
+func _food_card(id: String, sub: String) -> Button:
+	var data: Dictionary = Catalog.FOODS[id]
+	var c := Modal.card(data.icon, data.name, sub)
+	c.pressed.connect(func():
+		_close_modal()
+		_request(_do_feed.bind(id)))
+	return c
 
 
 func _do_feed(id: String) -> void:
@@ -690,7 +714,7 @@ func _open_games() -> void:
 		grid.add_child(c)
 
 
-func _open_shop(tab := "food") -> void:
+func _open_shop(tab := "food", slot := "cabeza") -> void:
 	_open_modal("Tienda", 456)
 	_coins_header()
 	var tabs := HBoxContainer.new()
@@ -700,6 +724,8 @@ func _open_shop(tab := "food") -> void:
 		b.disabled = t[0] == tab
 		b.pressed.connect(_open_shop.bind(t[0]))
 		tabs.add_child(b)
+	if tab == "clothes":
+		_slot_filter(slot, func(sl): _open_shop("clothes", sl))
 
 	var grid := modal.grid(84)
 	var table: Dictionary = {"food": Catalog.FOODS, "toy": Catalog.TOYS, "clothes": Catalog.CLOTHES}[tab]
@@ -707,24 +733,39 @@ func _open_shop(tab := "food") -> void:
 		var data: Dictionary = table[id]
 		if data.get("free", false):
 			continue
+		if tab == "clothes" and data.slot != slot:
+			continue
 		var owned := GameState.owns(tab, id)
 		var price := GameState.price_of(tab, id)
 		var sub := "Tienes" if owned else "$%d" % price
+		var full := false
 		if tab == "food":
-			sub = "$%d (%d)" % [price, GameState.food.get(id, 0)]
+			full = GameState.food_stock_full(id)
+			sub = "Máx. %d" % Catalog.SPECIAL_MAX_STOCK if full else "$%d (%d)" % [price, GameState.food.get(id, 0)]
 		var c := Modal.card(data.icon, data.name, sub)
-		c.disabled = owned or GameState.coins < price
-		c.pressed.connect(_buy.bind(tab, id))
+		c.disabled = owned or full or GameState.coins < price
+		c.pressed.connect(_buy.bind(tab, id, slot))
 		grid.add_child(c)
 
 
-func _buy(kind: String, id: String) -> void:
+## Fila de botones Cabeza / Cara / Cuello para filtrar la ropa.
+func _slot_filter(current: String, on_pick: Callable) -> void:
+	var row := HBoxContainer.new()
+	modal.body.add_child(row)
+	for sl in Catalog.SLOTS:
+		var b := UIKit.button(Catalog.SLOT_NAMES[sl])
+		b.disabled = sl == current
+		b.pressed.connect(func(): on_pick.call(sl))
+		row.add_child(b)
+
+
+func _buy(kind: String, id: String, slot := "cabeza") -> void:
 	var r := GameState.buy(kind, id)
 	Audio.play("buy" if r == "ok" else "error")
-	_open_shop(kind)
+	_open_shop(kind, slot)
 
 
-func _open_wardrobe() -> void:
+func _open_wardrobe(slot := "") -> void:
 	_open_modal("Armario", 260, true)
 	_stop_walking()
 	if not UiSetup.is_portrait() and GameState.room != "onsen":
@@ -734,9 +775,20 @@ func _open_wardrobe() -> void:
 	if GameState.clothes.is_empty():
 		modal.body.add_child(UIKit.label("Aún no tienes ropa.\n¡Cómprala en la tienda!", UIKit.FONT, UIKit.BROWN))
 		return
+	if slot == "":
+		# Abre en la primera zona que tenga ropa.
+		for sl in Catalog.SLOTS:
+			if GameState.clothes.any(func(id): return Catalog.CLOTHES[id].slot == sl):
+				slot = sl
+				break
+	_slot_filter(slot, func(sl): _open_wardrobe(sl))
 	var grid := modal.grid(76)
+	var shown := 0
 	for id in GameState.clothes:
 		var data: Dictionary = Catalog.CLOTHES[id]
+		if data.slot != slot:
+			continue
+		shown += 1
 		var on: bool = GameState.equipped[data.slot] == id
 		var c := Modal.card(data.icon, data.name, "Puesto" if on else "", Vector2(76, 76))
 		if on:
@@ -745,8 +797,10 @@ func _open_wardrobe() -> void:
 			GameState.toggle_clothes(id)
 			bubble.say(Catalog.REACTIONS.feliz, 1.2)
 			Audio.play("happy", 0.1)
-			_open_wardrobe())
+			_open_wardrobe(slot))
 		grid.add_child(c)
+	if shown == 0:
+		modal.body.add_child(UIKit.label("Nada para esta zona.\n¡Búscalo en la tienda!", UIKit.FONT, UIKit.BROWN))
 
 
 func _open_rooms() -> void:
@@ -793,10 +847,79 @@ func _open_rooms() -> void:
 			_close_modal()
 			bubble.say(Catalog.REACTIONS.cuarto, 1.5))
 		grid.add_child(b)
+	var deco := UIKit.button("Decorar %s" % Catalog.ROOMS[GameState.room].name, "ui:paint")
+	deco.pressed.connect(_open_decor)
+	modal.body.add_child(deco)
 	var hint := UIKit.label("Cada cuarto cuida una barra y cambia lo que hace tu capibara.", UIKit.FONT, UIKit.BROWN)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = modal.width - 20
 	modal.body.add_child(hint)
+
+
+## Decoracion del cuarto actual: primero se elige el hueco y luego el adorno.
+func _open_decor(slot := "") -> void:
+	var room_id := GameState.room
+	var slots: Dictionary = Catalog.DECOR_SLOTS.get(room_id, {})
+	if slot == "":
+		_open_modal("Decorar · %s" % Catalog.ROOMS[room_id].name, 456)
+		_coins_header()
+		var grid := modal.grid(100)
+		var placed := GameState.decor_in(room_id)
+		for sl in slots:
+			var id: String = placed.get(sl, "")
+			var icon: String = ("decor:" + id) if id != "" else "ui:paint"
+			var c := Modal.card(icon, Catalog.DECOR_SLOT_NAMES[sl],
+				Catalog.DECOR[id].name if id != "" else "Vacío", Vector2(100, 76))
+			c.pressed.connect(_open_decor.bind(sl))
+			grid.add_child(c)
+		var hint := UIKit.label("Los adornos se mueven solos. Se compran una vez y puedes cambiarlos de lugar.",
+			UIKit.FONT, UIKit.BROWN)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.custom_minimum_size.x = modal.width - 20
+		modal.body.add_child(hint)
+		return
+
+	_open_modal(Catalog.DECOR_SLOT_NAMES[slot], 456)
+	_coins_header()
+	var back := UIKit.button("Huecos", "ui:back")
+	back.pressed.connect(_open_decor.bind(""))
+	modal.body.add_child(back)
+	var grid := modal.grid(92)
+	var current: String = GameState.decor_in(room_id).get(slot, "")
+	if current != "":
+		var off := Modal.card("ui:cross", "Quitar", "", Vector2(92, 76))
+		off.pressed.connect(_place_decor.bind(slot, ""))
+		grid.add_child(off)
+	for id in Catalog.DECOR:
+		if not Catalog.decor_fits(id, room_id, slot):
+			continue
+		var data: Dictionary = Catalog.DECOR[id]
+		var owned := GameState.owns("decor", id)
+		var sub := "Puesto" if id == current else ("Poner" if owned else "$%d" % data.price)
+		var c := Modal.card("decor:" + id, data.name, sub, Vector2(92, 76))
+		c.disabled = id == current or (not owned and GameState.coins < data.price)
+		if id == current:
+			c.add_theme_stylebox_override("disabled", UIKit.stylebox(Color("a8e07a"), UIKit.INK, 2, 4))
+		c.pressed.connect(func():
+			if not GameState.owns("decor", id):
+				if GameState.buy("decor", id) != "ok":
+					Audio.play("error")
+					return
+				Audio.play("buy")
+			_place_decor(slot, id))
+		grid.add_child(c)
+
+
+func _place_decor(slot: String, id: String) -> void:
+	GameState.place_decor(GameState.room, slot, id)
+	decor.build(GameState.room, slot if id != "" else "")
+	_close_modal()
+	if id != "":
+		Audio.play("happy", 0.1)
+		bubble.say(Catalog.REACTIONS.decor, 1.5)
+		UIKit.float_fx(world, "fx:star", decor.slot_position(slot), 4, 30)
+	else:
+		Audio.play("click")
 
 
 func _room_bonus_text(data: Dictionary) -> String:

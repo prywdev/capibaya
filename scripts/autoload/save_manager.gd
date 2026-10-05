@@ -5,17 +5,29 @@ extends Node
 ##  - se pide al navegador almacenamiento persistente para que no lo libere.
 ## Para pasar la partida a otro dispositivo hay copias de seguridad (archivo o codigo).
 ## Al cargar se aplica el tiempo transcurrido mientras el juego estaba cerrado.
+##
+## Para no perder partidas entre versiones:
+##  - NO cambiar `config/name` en project.godot ni LS_KEY: en Web la carpeta user://
+##    (IndexedDB) depende del nombre del proyecto.
+##  - Un guardado de version anterior se copia a save_backup_v<N>.json antes de migrarlo.
+##  - Un guardado de version MAS NUEVA (pagina vieja en cache) nunca se sobrescribe.
 
 const SAVE_PATH := "user://save.json"
 const LS_KEY := "capi_tamagochi_save"
 const AUTOSAVE_SECONDS := 5.0
 
 var _timer := 0.0
+var _read_only := false  # el guardado es de una version mas nueva del juego
 var _import_cb: JavaScriptObject  # se mantiene viva mientras el selector de archivo esta abierto
 var _import_target: Callable
 
 
 func _ready() -> void:
+	# Las pruebas (godot -s tests/...) nunca tocan la partida guardada.
+	var args := OS.get_cmdline_args()
+	if args.has("-s") or args.has("--script"):
+		_read_only = true
+		return
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("navigator.storage && navigator.storage.persist && navigator.storage.persist()", true)
 	load_game()
@@ -43,6 +55,8 @@ func _exit_tree() -> void:
 
 
 func save_game() -> void:
+	if _read_only:
+		return
 	var text := JSON.stringify(GameState.to_dict())
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -68,8 +82,31 @@ func load_game() -> void:
 				text = v
 	if text.is_empty():
 		return
+	var data = JSON.parse_string(text)
+	if typeof(data) == TYPE_DICTIONARY and data.has("version"):
+		var v := int(data.version)
+		if v > GameState.SAVE_VERSION:
+			push_warning("Guardado de una version mas nueva (%d): no se sobrescribe." % v)
+			_read_only = true
+		elif v < GameState.SAVE_VERSION:
+			_backup(text, v)
 	if not apply_json(text):
 		push_warning("Guardado corrupto, se ignora.")
+		_backup(text, 0)  # se guarda aparte por si se puede recuperar a mano
+
+
+## Copia de seguridad del texto original antes de migrarlo o si no se pudo leer.
+func _backup(text: String, version: int) -> void:
+	var path := "user://save_backup_v%d.json" % version
+	if not FileAccess.file_exists(path):
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f:
+			f.store_string(text)
+			f.close()
+	if OS.has_feature("web"):
+		var ls = JavaScriptBridge.get_interface("localStorage")
+		if ls and not (ls.getItem(LS_KEY + "_v%d" % version) is String):
+			ls.setItem(LS_KEY + "_v%d" % version, text)
 
 
 ## Carga una partida desde texto JSON. Devuelve false si no es valida.
@@ -91,6 +128,7 @@ func catch_up() -> void:
 
 
 func delete_save() -> void:
+	_read_only = false
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(SAVE_PATH)
 	GameState.reset_all()
@@ -105,6 +143,7 @@ func export_code() -> String:
 
 
 func import_code(code: String) -> bool:
+	_read_only = false
 	code = code.strip_edges()
 	if code.is_empty():
 		return false
@@ -157,6 +196,7 @@ func pick_backup_file(done: Callable) -> void:
 
 
 func _on_file_text(args: Array) -> void:
+	_read_only = false
 	var ok := args.size() > 0 and apply_json(str(args[0]))
 	if ok:
 		save_game()

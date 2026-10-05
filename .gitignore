@@ -2,3 +2,6 @@
 .godot/
 /android/
 
+
+# Cache de Python de tools/
+__pycache__/

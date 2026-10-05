@@ -14,6 +14,10 @@ func _init() -> void:
 	test_mood_and_needs()
 	test_offline_cap()
 	test_hierba_falloff()
+	test_twice_a_day()
+	test_missed_day_does_not_run_away()
+	test_auto_nap_only_offline()
+	test_special_falloff_and_daily_cap()
 	print("pet_sim: %s" % ("OK" if failures == 0 else "%d fallos" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -46,8 +50,8 @@ func test_sleep_restores_energy_and_wakes() -> void:
 
 func test_neglect_runs_away() -> void:
 	var p := PetSim.new_pet("N", 0)
-	var ev := PetSim.simulate(p, 3 * 24 * 3600.0)
-	check(ev.ran_away, "abandonado 3 dias se escapa")
+	var ev := PetSim.simulate(p, 4 * 24 * 3600.0)
+	check(ev.ran_away, "abandonado 4 dias se escapa")
 
 
 func test_cared_pet_does_not_run_away() -> void:
@@ -95,3 +99,47 @@ func test_offline_cap() -> void:
 	var t0 := Time.get_ticks_msec()
 	PetSim.simulate(p, 365 * 24 * 3600.0)
 	check(Time.get_ticks_msec() - t0 < 2000, "simular un ano offline es rapido (tope 7 dias)")
+
+
+## Dos visitas al dia (cada 12 h) bastan: llega "normal" o mejor y sin barras criticas.
+func test_twice_a_day() -> void:
+	for level in [1, 30]:
+		var p := PetSim.new_pet("D", 0)
+		p.level = level
+		p.stats = {"hambre": 100.0, "felicidad": 100.0, "energia": 100.0, "higiene": 100.0}
+		PetSim.simulate(p, 12 * 3600.0)
+		check(PetSim.mood(p.stats) >= PetSim.Mood.NORMAL, "nivel %d: tras 12 h sigue normal (%s)" % [level, p.stats])
+		for s in PetSim.STATS:
+			check(p.stats[s] >= 25.0, "nivel %d: %s no baja de 25 en 12 h (%s)" % [level, s, p.stats[s]])
+
+
+func test_missed_day_does_not_run_away() -> void:
+	var p := PetSim.new_pet("M", 0)
+	p.level = 30
+	var ev := PetSim.simulate(p, 48 * 3600.0)
+	check(not ev.ran_away, "olvidarlo 2 dias no lo hace escapar")
+
+
+func test_auto_nap_only_offline() -> void:
+	var p := PetSim.new_pet("Z", 0)
+	p.stats.energia = 10.0
+	PetSim.simulate(p, 1.0)
+	check(not p.sleeping, "en vivo no se duerme solo")
+	var ev := PetSim.simulate(p, 3600.0)
+	check(ev.napped and p.stats.energia > 50.0, "con el juego cerrado se echa una siesta (%s)" % p.stats.energia)
+
+
+func test_special_falloff_and_daily_cap() -> void:
+	var p := PetSim.new_pet("E", 0)
+	var now := 1_800_000_000.0
+	check(PetSim.specials_left(p, now) == PetSim.SPECIAL_PER_DAY, "dia nuevo: tope completo")
+	var first := PetSim.special_mult(p, "v220")
+	p.special_fatigue = {"v220": 2.0}
+	check(PetSim.special_mult(p, "v220") < first, "seguidas rinden menos")
+	check(is_equal_approx(PetSim.special_mult(p, "chocolates"), 1.0), "el cansancio es por tipo")
+	p.special_day = PetSim.day_number(now)
+	p.special_count = PetSim.SPECIAL_PER_DAY
+	check(PetSim.specials_left(p, now) == 0, "tope diario alcanzado")
+	check(PetSim.specials_left(p, now + 86400.0) == PetSim.SPECIAL_PER_DAY, "al dia siguiente se reinicia")
+	PetSim.simulate(p, 7 * 3600.0)
+	check(not p.special_fatigue.has("v220"), "el cansancio de especiales se recupera")

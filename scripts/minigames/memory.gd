@@ -18,7 +18,7 @@ var _moves := 0
 func _configure() -> void:
 	game_id = "memory"
 	title = "Memoria"
-	duration = 60.0
+	duration = 90.0
 	background = "res://assets/ui/bg/room.png"
 
 
@@ -54,6 +54,16 @@ func setup() -> void:
 
 
 func start_game() -> void:
+	# Un vistazo a todas las cartas antes de empezar.
+	_locked = true
+	for i in cards.size():
+		_flip(i, true, i == 0)
+	await get_tree().create_timer(1.5).timeout
+	if not is_inside_tree() or finished:
+		return
+	for i in cards.size():
+		_flip(i, false, i == 0)
+	_locked = false
 	for b in cards:
 		b.disabled = false
 
@@ -100,9 +110,10 @@ func _on_card(i: int) -> void:
 		_locked = false
 
 
-func _flip(i: int, face_up: bool) -> void:
+func _flip(i: int, face_up: bool, sound := true) -> void:
 	var b := cards[i]
-	Audio.play("flip", 0.1)
+	if sound:
+		Audio.play("flip", 0.1)
 	var t := create_tween()
 	t.tween_property(b, "scale:x", 0.0, 0.08)
 	t.tween_callback(func():

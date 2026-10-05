@@ -13,7 +13,11 @@ extends Node
 ##   --advance=<horas>       simula ese tiempo transcurrido
 ##   --coins=<n>             fija las monedas
 ##   --stats=<h,f,e,hi>      fija las barras
-##   --open=<food|toys|games|shop|wardrobe>  abre esa ventana en la pantalla principal
+##   --room=<id>             cambia de cuarto
+##   --decor=<cuarto:hueco:id,...>  pone adornos (ej. cuarto:fondo:cuadro)
+##   --clothes=<id,...>      da y equipa prendas
+##   --food=<id:n,...>       fija la comida guardada (ej. v220:3)
+##   --open=<food|toys|games|shop|wardrobe|rooms|decor>  abre esa ventana en la pantalla principal
 ##   --shot=<ruta.png>       guarda una captura tras --shot-delay segundos (def. 2) y sale
 
 signal screen_changed(size: Vector2)
@@ -94,8 +98,22 @@ func _apply_debug_args() -> void:
 		if not GameState.rooms.has(_args.room):
 			GameState.rooms.append(_args.room)
 		GameState.room = _args.room
+	if _args.has("decor"):
+		for e in _args.decor.split(","):
+			var p: PackedStringArray = e.split(":")
+			if p.size() == 3 and Catalog.decor_fits(p[2], p[0], p[1]):
+				if not GameState.decor_owned.has(p[2]):
+					GameState.decor_owned.append(p[2])
+				if not GameState.decor.has(p[0]):
+					GameState.decor[p[0]] = {}
+				GameState.decor[p[0]][p[1]] = p[2]
 	if _args.has("coins"):
 		GameState.coins = int(_args.coins)
+	if _args.has("food"):
+		for e in _args.food.split(","):
+			var p: PackedStringArray = e.split(":")
+			if Catalog.FOODS.has(p[0]):
+				GameState.food[p[0]] = int(p[1]) if p.size() > 1 else 1
 	if _args.has("clothes"):
 		for id in _args.clothes.split(","):
 			GameState.clothes.append(id)
