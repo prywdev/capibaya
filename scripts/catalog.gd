@@ -91,6 +91,8 @@ const GAMES := {
 		"scene": "res://scenes/minigames/memory.tscn"},
 	"croc_run": {"name": "Cocodrilo", "icon": "ui:croc",
 		"scene": "res://scenes/minigames/croc_run.tscn"},
+	"simon": {"name": "Luces", "icon": "ui:sun",
+		"scene": "res://scenes/minigames/simon.tscn"},
 }
 
 ## Lo que el capibara pide en su globo de dialogo (solo iconos/emojis).

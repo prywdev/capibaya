@@ -215,3 +215,21 @@ static func press_position(event: InputEvent) -> Variant:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		return event.position
 	return null
+
+
+## Posicion del dedo o del raton mientras se presiona o arrastra, o null.
+## En el telefono usa los eventos tactiles directamente (el raton emulado no
+## siempre llega al arrastrar) e ignora el raton emulado para no contar doble.
+static func pointer_position(event: InputEvent) -> Variant:
+	if event is InputEventScreenDrag or (event is InputEventScreenTouch and event.pressed):
+		return event.position
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return null
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		return event.position
+	return press_position(event)
+
+
+## true si el evento es el inicio de un toque o clic (no un arrastre).
+static func is_pointer_start(event: InputEvent) -> bool:
+	return (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed

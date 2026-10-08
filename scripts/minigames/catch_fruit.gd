@@ -106,8 +106,6 @@ func _catch(it: Dictionary) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Solo sigue al dedo/raton mientras esta presionado (no al pasar el puntero).
-	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		_target_x = event.position.x
-	var p = press_position(event)
+	var p = pointer_position(event)
 	if p != null:
 		_target_x = p.x

@@ -1,6 +1,6 @@
 extends MinigameBase
 ## Ping-pong contra el capibara (vista desde arriba): tu paleta abajo, la suya arriba.
-## Arrastra o usa las flechas. Gana quien llegue a WIN_POINTS. El capibara juega
+## Desliza el dedo (en cualquier parte), usa los botones o las flechas. Gana quien llegue a WIN_POINTS. El capibara juega
 ## con calma y a veces falla a proposito para que sea facil y divertido.
 ## (Conserva el id "ball_bounce" para no perder los records guardados.)
 
@@ -33,6 +33,11 @@ var _left := 0.0
 var _right := 480.0
 var _player_y := 246.0
 var _capi_y := 96.0
+var _touch_dir := 0.0  # -1/0/1 mientras se mantiene un boton de pantalla
+var _drag_from_x := 0.0
+var _drag_paddle_x := 0.0
+var _dragging := false
+var _buttons: Array[Button] = []
 
 
 func _configure() -> void:
@@ -47,6 +52,9 @@ func setup() -> void:
 	_left = (W - tw) / 2.0
 	_right = _left + tw
 	_player_y = H - 22.0
+	var touch := DisplayServer.is_touchscreen_available()
+	if touch and UiSetup.is_portrait():
+		_player_y -= 36.0  # deja sitio a los botones de abajo
 	_capi_y = 96.0
 	_target_x = W / 2.0
 
@@ -83,11 +91,28 @@ func setup() -> void:
 	add_child(ball)
 	_place_serve()
 
-	var hint := UIKit.label("Arrastra tu paleta o usa las flechas", UIKit.FONT, UIKit.INK)
+	if touch:
+		_add_touch_buttons()
+
+	var hint := UIKit.label("Desliza el dedo o usa los botones" if touch else "Arrastra tu paleta o usa las flechas", UIKit.FONT, UIKit.INK)
 	hint.add_theme_stylebox_override("normal", UIKit.stylebox(UIKit.PAPER, UIKit.INK, 1, 1, 2))
 	hint.position = Vector2(6, 40)
 	ui.add_child(hint)
 	get_tree().create_timer(3.5).timeout.connect(hint.queue_free)
+
+
+## Botones izquierda/derecha para el telefono: se mantienen presionados.
+func _add_touch_buttons() -> void:
+	for d in [-1.0, 1.0]:
+		var b := UIKit.icon_button("ui:arrow_left" if d < 0.0 else "ui:arrow_right", "", 40)
+		b.modulate.a = 0.85
+		b.position = Vector2(6.0 if d < 0.0 else W - 46.0, H - 46.0)
+		b.button_down.connect(func(): _touch_dir = d)
+		b.button_up.connect(func():
+			if _touch_dir == d:
+				_touch_dir = 0.0)
+		ui.add_child(b)
+		_buttons.append(b)
 
 
 func _paddle(color: Color, w: float, y: float) -> ColorRect:
@@ -141,7 +166,7 @@ func _set_paddle_x(p: ColorRect, w: float, x: float) -> void:
 
 func tick(delta: float) -> void:
 	# Jugador
-	var dir := Input.get_axis("ui_left", "ui_right")
+	var dir := clampf(Input.get_axis("ui_left", "ui_right") + _touch_dir, -1.0, 1.0)
 	if dir != 0.0:
 		_target_x = _paddle_x(player, PLAYER_W) + dir * 320.0 * delta
 	var px := _paddle_x(player, PLAYER_W)
@@ -257,9 +282,19 @@ func _reflect(x: float) -> float:
 	return lo + (k if k <= span else span * 2.0 - k)
 
 
+## Arrastre relativo: el dedo puede ir en cualquier parte sin tapar la paleta.
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		_target_x = event.position.x
-	var p = press_position(event)
-	if p != null:
-		_target_x = (p as Vector2).x
+	var p = pointer_position(event)
+	if p == null:
+		return
+	var pos := p as Vector2
+	if is_pointer_start(event):
+		_dragging = not _buttons.any(func(b: Button): return b.get_global_rect().has_point(pos))
+		if not _dragging:
+			return
+		_drag_from_x = pos.x
+		_drag_paddle_x = _paddle_x(player, PLAYER_W)
+		_target_x = _drag_paddle_x
+		return
+	if _dragging:
+		_target_x = clampf(_drag_paddle_x + (pos.x - _drag_from_x), _left, _right)
