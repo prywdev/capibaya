@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1791236524|3829769';
+const CACHE_VERSION = '1791500517|23019642';
 /** @type {string} */
 const CACHE_PREFIX = 'Capibaya-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -20,27 +20,20 @@ const CACHED_FILES = ["index.html","index.js","index.offline.html","index.icon.p
 const CACHEABLE_FILES = ["index.wasm","index.pck"];
 const FULL_CACHE = CACHED_FILES.concat(CACHEABLE_FILES);
 
-// capibaya: auto-actualizacion
 self.addEventListener('install', (event) => {
-	event.waitUntil(caches.open(CACHE_NAME)
-		.then((cache) => cache.addAll(CACHED_FILES.map((f) => new Request(f, { cache: 'reload' }))))
-		.then(() => self.skipWaiting()));
+	event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED_FILES)));
 });
 
 self.addEventListener('activate', (event) => {
-	event.waitUntil((async () => {
-		const keys = await caches.keys();
-		const old = keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME);
-		await Promise.all(old.map((key) => caches.delete(key)));
-		if ('navigationPreload' in self.registration) {
-			await self.registration.navigationPreload.enable();
+	event.waitUntil(caches.keys().then(
+		function (keys) {
+			// Remove old caches.
+			return Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key)));
 		}
-		await self.clients.claim();
-		if (old.length > 0) {
-			const wins = await self.clients.matchAll({ type: 'window' });
-			wins.forEach((c) => c.navigate(c.url).catch(() => {}));
-		}
-	})());
+	).then(function () {
+		// Enable navigation preload if available.
+		return ('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve();
+	}));
 });
 
 /**
@@ -79,8 +72,7 @@ async function fetchAndCache(event, cache, isCacheable) {
 	let response = await event.preloadResponse;
 	if (response == null) {
 		// Or, go over network.
-		response = await self.fetch(isCacheable && event.request.mode !== 'navigate'
-			? new Request(event.request, { cache: 'no-cache' }) : event.request);
+		response = await self.fetch(event.request);
 	}
 
 	if (ENSURE_CROSSORIGIN_ISOLATION_HEADERS) {
