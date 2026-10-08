@@ -89,8 +89,8 @@ const GAMES := {
 		"scene": "res://scenes/minigames/ball_bounce.tscn"},
 	"memory": {"name": "Memoria", "icon": "ui:star",
 		"scene": "res://scenes/minigames/memory.tscn"},
-	"croc_run": {"name": "Cocodrilo", "icon": "ui:croc",
-		"scene": "res://scenes/minigames/croc_run.tscn"},
+	"merge_2048": {"name": "2048", "icon": "ui:trophy",
+		"scene": "res://scenes/minigames/merge_2048.tscn"},
 	"simon": {"name": "Luces", "icon": "ui:sun",
 		"scene": "res://scenes/minigames/simon.tscn"},
 }
