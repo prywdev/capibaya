@@ -111,7 +111,7 @@ El preset usa la variante *sin threads*, así que no necesita cabeceras COOP/COE
 
 ## Repositorio
 
-https://github.com/prywdev/capi-tamagochi (privado)
+https://github.com/prywdev/capibaya (privado)
 
 ## Autor
 
